@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsMongoId, IsOptional, IsString } from 'class-validator';
+import { ArrayMinSize, IsArray, IsDateString, IsMongoId, IsOptional, IsString } from 'class-validator';
 
 export class UpdateTimeEntryDTO {
 
@@ -18,10 +18,12 @@ export class UpdateTimeEntryDTO {
     @IsMongoId({ message: 'company deve ser um id válido' })
     company?: string;
 
-    @ApiPropertyOptional({ description: 'Id do serviço prestado' })
+    @ApiPropertyOptional({ description: 'Ids dos serviços prestados', type: [String] })
     @IsOptional()
-    @IsMongoId({ message: 'service deve ser um id válido' })
-    service?: string;
+    @IsArray()
+    @ArrayMinSize(1, { message: 'Informe ao menos um serviço prestado' })
+    @IsMongoId({ each: true, message: 'Cada serviço deve ser um id válido' })
+    services?: string[];
 
     @ApiPropertyOptional({ description: 'Detalhes adicionais' })
     @IsOptional()

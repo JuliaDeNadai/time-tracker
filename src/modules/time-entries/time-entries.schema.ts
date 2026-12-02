@@ -13,8 +13,8 @@ export class TimeEntry extends Document {
   @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'Companies', required: true })
   company: Company;
 
-  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'Services', required: true })
-  service: Service;
+  @Prop({ type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Services' }], default: [] })
+  services: Service[];
 
   @Prop()
   date: string;
@@ -41,10 +41,10 @@ export class TimeEntry extends Document {
 export const TimeEntrySchema = SchemaFactory.createForClass(TimeEntry);
 
 TimeEntrySchema.index(
-  { user: 1, company: 1, service: 1, active: 1 },
-  { 
+  { user: 1, active: 1 },
+  {
     unique: true,
-    partialFilterExpression: { active: true }
+    partialFilterExpression: { active: true },
   },
 );
 

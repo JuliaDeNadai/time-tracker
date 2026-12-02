@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, now, Types } from 'mongoose';
 import { TimeEntry } from './time-entries.schema';
 import { CreateTimeEntryDTO } from './dto/create-time-entry.dto';
+import { CloseTimeEntryDTO } from './dto/close-time-entry.dto';
 import { UpdateTimeEntryDTO } from './dto/update-time-entry.dto';
 import { startOfMonth, endOfMonth } from 'date-fns';
 
@@ -49,7 +50,7 @@ export class TimeEntriesService {
     return await this.serviceModel
       .find(query, includeValues ? undefined : { total_amount: 0 })
       .populate('user', includeValues ? 'name email value_hour' : 'name email')
-      .populate('service', 'name')  
+      .populate('services', 'name')
       .populate('company', 'name')
       .sort({ company: 1, 'clock_in': 1 })
       .exec()
@@ -106,7 +107,27 @@ export class TimeEntriesService {
     return existingEntry;
   }
 
-  async closeJourney(timeEntryId: string, userId: string, includeValues: boolean){
+  async findOne(timeEntryId: string, actorId: string, isAdmin: boolean, includeValues: boolean) {
+    const existingEntry = await this.findEntryOrFail(timeEntryId);
+    this.assertCanChange(existingEntry, actorId, isAdmin);
+
+    const entry = await this.serviceModel
+      .findById(timeEntryId, includeValues ? undefined : { total_amount: 0 })
+      .populate('user', includeValues ? 'name email value_hour' : 'name email')
+      .populate('services', 'name')
+      .populate('company', 'name')
+      .exec();
+
+    return entry;
+  }
+
+  assertCanChange(existingEntry: TimeEntry, actorId: string, isAdmin: boolean) {
+    if (!isAdmin && existingEntry.user?._id?.toString() !== actorId) {
+      throw new ForbiddenException('Você só pode alterar as suas próprias jornadas de trabalho.');
+    }
+  }
+
+  async closeJourney(timeEntryId: string, userId: string, data: CloseTimeEntryDTO, includeValues: boolean){
     const existingEntry = await this.findEntryOrFail(timeEntryId);
 
     if (existingEntry.user?._id?.toString() !== userId) {
@@ -123,22 +144,27 @@ export class TimeEntriesService {
       timeEntryId,
       {
         clock_out: now,
+        services: data.services.map(id => new Types.ObjectId(id)),
+        details: data.details?.trim() || null,
         ...this.calculateTotals(existingEntry.clock_in, now, existingEntry.user.value_hour),
         active: false
       },
       { new: true, projection: includeValues ? undefined : { total_amount: 0 } },
-    );
+    )
+      .populate('services', 'name')
+      .populate('company', 'name');
 
     return updatedEntry;
   }
 
-  async update(timeEntryId: string, data: UpdateTimeEntryDTO){
+  async update(timeEntryId: string, data: UpdateTimeEntryDTO, actorId: string, isAdmin: boolean, includeValues: boolean){
     const existingEntry = await this.findEntryOrFail(timeEntryId);
+    this.assertCanChange(existingEntry, actorId, isAdmin);
 
     const update: any = {};
 
     if (data.company) update.company = new Types.ObjectId(data.company);
-    if (data.service) update.service = new Types.ObjectId(data.service);
+    if (data.services) update.services = data.services.map(id => new Types.ObjectId(id));
     if (data.details !== undefined) update.details = data.details;
 
     if (data.clock_in || data.clock_out) {
@@ -162,9 +188,13 @@ export class TimeEntriesService {
     }
 
     return await this.serviceModel
-      .findByIdAndUpdate(timeEntryId, update, { new: true })
-      .populate('user', 'name email value_hour')
-      .populate('service', 'name')
+      .findByIdAndUpdate(
+        timeEntryId,
+        update,
+        { new: true, projection: includeValues ? undefined : { total_amount: 0 } },
+      )
+      .populate('user', includeValues ? 'name email value_hour' : 'name email')
+      .populate('services', 'name')
       .populate('company', 'name')
       .exec();
   }

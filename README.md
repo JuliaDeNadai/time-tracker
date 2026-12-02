@@ -126,3 +126,19 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+## Comando para rodar novamente no iphone
+
+
+Liberar modo desenvolvedor no iphone
+
+Liberar desenvolvedor como confiavel:
+Ajustes → Geral → VPN e Gerenciamento de Dispositivo.
+
+''' 
+cd /Users/juliadenadai/projects/time-tracker-mobile
+EXPO_PUBLIC_API_URL=https://d8gc65spyzga1.cloudfront.net npx expo run:ios --device --configuration Release
+'''
+
+
+
