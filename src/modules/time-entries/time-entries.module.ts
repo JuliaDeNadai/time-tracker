@@ -7,6 +7,7 @@ import { UserSchema } from '../users/users.schema';
 import { CompanySchema } from '../companies/companies.schema';
 import { ServiceSchema } from '../services/services.schema';
 import { UsersModule } from '../users/users.module';
+import { ServicesModule } from '../services/services.module';
 
 @Module({
     imports: [
@@ -17,6 +18,7 @@ import { UsersModule } from '../users/users.module';
         { name: 'Services', schema: ServiceSchema }
       ]),
       UsersModule,
+      ServicesModule,
     ],
   controllers: [TimeEntriesController],
   providers: [TimeEntriesService],

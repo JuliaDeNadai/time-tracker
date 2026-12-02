@@ -1,11 +1,12 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, now, Types } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { TimeEntry } from './time-entries.schema';
 import { CreateTimeEntryDTO } from './dto/create-time-entry.dto';
 import { CloseTimeEntryDTO } from './dto/close-time-entry.dto';
 import { UpdateTimeEntryDTO } from './dto/update-time-entry.dto';
 import { startOfMonth, endOfMonth } from 'date-fns';
+import { ServicesService } from '../services/services.service';
 
 interface FilterOptions {
   userId: string;
@@ -18,6 +19,7 @@ interface FilterOptions {
 export class TimeEntriesService {
   constructor(
     @InjectModel('TimeEntry') private readonly serviceModel: Model<TimeEntry>,
+    private readonly servicesService: ServicesService,
   ) {}
     
   /* async findOne(name: string): Promise<TimeEntry | null> {
@@ -127,6 +129,16 @@ export class TimeEntriesService {
     }
   }
 
+  private resolveRefId(value: unknown): string {
+    if (!value) return ''
+    if (typeof value === 'string') return value
+    if (value instanceof Types.ObjectId) return value.toString()
+    if (typeof value === 'object' && '_id' in (value as object)) {
+      return String((value as { _id: unknown })._id)
+    }
+    return String(value)
+  }
+
   async closeJourney(timeEntryId: string, userId: string, data: CloseTimeEntryDTO, includeValues: boolean){
     const existingEntry = await this.findEntryOrFail(timeEntryId);
 
@@ -137,6 +149,9 @@ export class TimeEntriesService {
     if (!existingEntry.active) {
       throw new ConflictException('Esta jornada de trabalho já foi encerrada.');
     }
+
+    const companyId = this.resolveRefId(existingEntry.company)
+    await this.servicesService.assertBelongToCompany(data.services, companyId, userId)
 
     const now = new Date();
 
@@ -160,6 +175,14 @@ export class TimeEntriesService {
   async update(timeEntryId: string, data: UpdateTimeEntryDTO, actorId: string, isAdmin: boolean, includeValues: boolean){
     const existingEntry = await this.findEntryOrFail(timeEntryId);
     this.assertCanChange(existingEntry, actorId, isAdmin);
+
+    const ownerId = this.resolveRefId(existingEntry.user)
+    const companyId = data.company ?? this.resolveRefId(existingEntry.company)
+    const serviceIds = data.services ?? (existingEntry.services || []).map(service => this.resolveRefId(service))
+
+    if ((data.company || data.services) && serviceIds.length) {
+      await this.servicesService.assertBelongToCompany(serviceIds, companyId, ownerId)
+    }
 
     const update: any = {};
 
