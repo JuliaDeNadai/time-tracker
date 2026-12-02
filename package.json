@@ -19,6 +19,8 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
+    "migrate:services": "APP_ENV=dev ts-node scripts/migrate-services.ts",
+    "migrate:services:prod": "APP_ENV=prod ts-node scripts/migrate-services.ts",
     "migrate:roles": "APP_ENV=dev ts-node scripts/migrate-roles.ts",
     "migrate:roles:prod": "APP_ENV=prod ts-node scripts/migrate-roles.ts"
   },

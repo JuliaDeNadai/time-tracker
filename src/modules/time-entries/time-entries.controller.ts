@@ -1,10 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { Roles } from '../auth/roles.decorator';
-import { UserRole } from '../users/users.schema';
 import { UsersService } from '../users/users.service';
 import { TimeEntriesService } from './time-entries.service';
 import { CreateTimeEntryDTO } from './dto/create-time-entry.dto';
+import { CloseTimeEntryDTO } from './dto/close-time-entry.dto';
 import { UpdateTimeEntryDTO } from './dto/update-time-entry.dto';
 import { GetTimeEntryDTO } from './dto/get-time-entry.dto';
 import { ApiBearerAuth, ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
@@ -38,7 +37,7 @@ export class TimeEntriesController {
   @Post('')
   @ApiOperation({
     summary: 'Início de jornada de trabalho',
-    description: 'Cadastra um novo registro de jornada de trabalho. Nesta rota é necessário fornecer os ids do serviço e da empresa contratante.',
+    description: 'Cadastra um novo registro de jornada de trabalho. Nesta rota é necessário fornecer o id da empresa contratante. Os serviços e a descrição são informados no encerramento.',
   })
   async create(@Body() timeEntry: CreateTimeEntryDTO, @Req() req: any): Promise<any>{
     const user = req?.decodedData?.userId
@@ -50,23 +49,36 @@ export class TimeEntriesController {
   @Put(':id')
   @ApiOperation({
     summary: 'Encerramento da jornada de trabalho',
-    description: 'Encera uma jornada de trabalho em aberto, automaticamente realiza o cálculo de horas e valor total do serviço. Necessário fornecer o id da jornada de trabalho em aberto. Somente o dono da jornada pode encerrá-la. O valor total só é retornado para admin.',
+    description: 'Encerra uma jornada de trabalho em aberto, grava os serviços prestados e a descrição, e calcula horas e valor total. Somente o dono da jornada pode encerrá-la. O valor total só é retornado para admin.',
   })
-  async closeJourney(@Param('id') id: string, @Req() req: any) {
+  async closeJourney(@Param('id') id: string, @Body() data: CloseTimeEntryDTO, @Req() req: any) {
     const userId = req?.decodedData?.userId
     const isAdmin = await this.usersService.isAdmin(userId)
-    return this.timeEntriesService.closeJourney(id, userId, isAdmin);
+    return this.timeEntriesService.closeJourney(id, userId, data, isAdmin);
   }
 
   @UseGuards(JwtAuthGuard)
-  @Roles(UserRole.ADMIN)
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Detalhe da jornada',
+    description: 'Retorna uma jornada. O dono e o admin podem consultá-la.',
+  })
+  async getOne(@Param('id') id: string, @Req() req: any) {
+    const userId = req?.decodedData?.userId
+    const isAdmin = await this.usersService.isAdmin(userId)
+    return this.timeEntriesService.findOne(id, userId, isAdmin, isAdmin);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Patch(':id')
   @ApiOperation({
     summary: 'Alterar jornada de trabalho',
-    description: 'Altera um registro de jornada de trabalho. Disponível somente para admin. Ao alterar início ou fim de uma jornada encerrada, horas e valor total são recalculados com o valor/hora do dono do registro.',
+    description: 'Altera um registro de jornada de trabalho. O dono e o admin podem alterar. Ao alterar início ou fim de uma jornada encerrada, horas e valor total são recalculados com o valor/hora do dono do registro.',
   })
-  update(@Param('id') id: string, @Body() data: UpdateTimeEntryDTO) {
-    return this.timeEntriesService.update(id, data);
+  async update(@Param('id') id: string, @Body() data: UpdateTimeEntryDTO, @Req() req: any) {
+    const userId = req?.decodedData?.userId
+    const isAdmin = await this.usersService.isAdmin(userId)
+    return this.timeEntriesService.update(id, data, userId, isAdmin, isAdmin);
   }
 
 }

@@ -95,17 +95,25 @@ export class ReportsService {
       const clockIn = new Date(item.clock_in)
       const weekday = weekdayFormat.format(clockIn)
 
+      const serviceText = this.formatServices(item)
+      const detailText = item.details ?? ''
       const row = sheet.addRow(withValue([
         '', 
         item.company?.name ?? '', 
-        item.service?.name ?? '', 
-        item.details ?? '',
+        serviceText, 
+        detailText,
         weekday.charAt(0).toUpperCase() + weekday.slice(1),
         clockIn.toLocaleString('pt-BR', { timeZone: TIMEZONE }), 
         item.clock_out ? new Date(item.clock_out).toLocaleString('pt-BR', { timeZone: TIMEZONE }) : 'Em aberto', 
         new String(this.formatHours(hours)), 
       ], amount));
-      
+
+      const lineCount = Math.max(
+        serviceText ? serviceText.split('\n').length : 1,
+        detailText ? detailText.split('\n').length : 1,
+      )
+      row.height = Math.max(18, lineCount * 18)
+      row.getCell(3).alignment = { wrapText: true, vertical: 'top' };
       row.getCell(4).alignment = { wrapText: true, vertical: 'top' };
       if (isNonWorkingDay(clockIn, weekday)) row.getCell(5).fill = nonWorkingDayFill;
       if (showValues) row.getCell(valueCol).numFmt = currencyFormat;
@@ -115,10 +123,16 @@ export class ReportsService {
 
     addTotalRow(totalHour, totalAmount)
 
+    const longestService = data.reduce((longest, item) => {
+      const names = this.serviceNames(item)
+      const local = names.reduce((max, name) => Math.max(max, name.length + 2), 0)
+      return Math.max(longest, local)
+    }, 20)
+
     sheet.columns = [
       { width: 2 },  // margem
       { width: 20 }, // Empresa
-      { width: 20 }, // Serviço
+      { width: Math.min(Math.max(longestService, 20), 48) }, // Serviço
       { width: 40 }, // Descrição
       { width: 15 }, // Dia
       { width: 18 }, // Início
@@ -128,6 +142,15 @@ export class ReportsService {
     ];
 
     return await workbook.xlsx.writeBuffer();
+  }
+
+  serviceNames(item: TimeEntry): string[] {
+    const services = (item as TimeEntry & { services?: { name?: string }[] }).services ?? []
+    return services.map(service => service?.name).filter((name): name is string => Boolean(name))
+  }
+
+  formatServices(item: TimeEntry): string {
+    return this.serviceNames(item).map(name => `- ${name}`).join('\n')
   }
 
   parseDateTime(str: string): Date {
